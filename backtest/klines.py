@@ -28,5 +28,9 @@ with cf.ThreadPoolExecutor(24) as p: res = [r for r in p.map(one, syms) if r is 
 df = pd.concat(res, ignore_index=True)
 for c in ['o', 'h', 'l', 'c', 'qv', 'tbq']: df[c] = df[c].astype(np.float64)
 df['n'] = df.n.astype(np.int64)
-df.to_parquet('klines1h.parquet', index=False)
+for c in ['o', 'h', 'l', 'c']: df[c] = df[c].astype(np.float32)
+df['qv'] = df.qv.astype(np.float32); df['tbq'] = df.tbq.astype(np.float32); df['n'] = df.n.astype(np.int32)
+u = sorted(df.sym.unique())
+for k in range(6):
+    part = set(u[k::6]); df[df.sym.isin(part)].to_parquet(f'klines1h-{k}.parquet', index=False)
 print(len(syms), df.sym.nunique(), len(df))

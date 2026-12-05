@@ -17,4 +17,4 @@ jobs:
           git config user.name bt && git config user.email bt@x
           git remote add origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
           (git fetch -q origin bt-results && git checkout -q -b bt-results origin/bt-results) || git checkout -q --orphan bt-results
-          mkdir -p kl && cp ../klines1h.parquet kl/ && git add kl && git commit -qm klines && git push -q origin bt-results
+          mkdir -p kl && cp ../klines1h-*.parquet kl/ && git add kl && git commit -qm klines && git push -q origin bt-results
