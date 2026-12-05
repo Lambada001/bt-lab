@@ -1,0 +1,76 @@
+name: bt
+on:
+  push:
+    branches: [main]
+    paths: ['backtest/run.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  universe:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.u.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: u
+        run: |
+          source backtest/run.txt
+          python3 backtest/universe.py "$REF" "$NSHARD" "$SEGS" > m.json
+          if [ -n "$LIMIT" ]; then python3 -c "import json;m=json.load(open('m.json'));[x.update(syms=','.join(x['syms'].split(',')[:int('$LIMIT')])) for x in m];json.dump(m,open('m.json','w'))"; fi
+          echo "matrix=$(cat m.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universe
+          path: universe.json
+  build:
+    needs: universe
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 40
+      matrix:
+        include: ${{ fromJson(needs.universe.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q numba pandas pyarrow
+      - run: |
+          source backtest/run.txt
+          D0S="${{ matrix.d0 }}"; D1S="${{ matrix.d1 }}"; python3 backtest/build.py "${{ matrix.syms }}" "${D0S:-$D0}" "${D1S:-$D1}" part-${{ matrix.shard }}.parquet
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: part-${{ matrix.shard }}
+          path: 'part-*'
+  merge:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+      - uses: actions/download-artifact@v4
+        with:
+          path: arts
+      - run: |
+          pip install -q pandas pyarrow
+          source src/backtest/run.txt
+          python3 - <<'P'
+          import glob, pandas as pd
+          fs = [f for f in glob.glob('arts/part-*/part-*.parquet')]
+          dfs = [pd.read_parquet(f) for f in fs]
+          import os; os.makedirs('out', exist_ok=True); n = 0
+          for f, d in zip(fs, dfs):
+              if len(d): d.to_parquet('out/' + os.path.basename(f), index=False); n += len(d)
+          df = range(n)
+          logs = '\n'.join(open(f).read() for f in sorted(glob.glob('arts/part-*/*.log')))
+          open('build.log', 'w').write(f'частей {len(fs)}, строк {len(df)}\n' + logs)
+          print(len(df))
+          P
+          git init -q r && cd r
+          git config user.name bt && git config user.email bt@x
+          git remote add origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
+          (git fetch -q origin bt-results && git checkout -q -b bt-results origin/bt-results) || git checkout -q --orphan bt-results
+          rm -rf $OUTDIR && mkdir -p $OUTDIR && cp ../out/*.parquet ../build.log ../arts/universe/universe.json $OUTDIR/ && git add $OUTDIR && git commit -qm "bt run ${{ github.run_id }}" && git push -q origin bt-results
