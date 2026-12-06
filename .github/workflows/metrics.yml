@@ -1,0 +1,52 @@
+name: metrics
+on:
+  push:
+    branches: [main]
+    paths: ['backtest/metrics.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pandas pyarrow
+      - run: |
+          source backtest/metrics.txt
+          python3 backtest/metrics.py ${{ matrix.k }} 24 "$D0" "$D1" part-${{ matrix.k }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: part-${{ matrix.k }}
+          path: 'part-*'
+  merge:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: arts
+      - run: |
+          pip install -q pandas pyarrow
+          python3 - <<'P'
+          import glob, pandas as pd, os
+          os.makedirs('out', exist_ok=True)
+          m = pd.concat([pd.read_parquet(f) for f in glob.glob('arts/*/part-*-m.parquet')])
+          f = pd.concat([pd.read_parquet(x) for x in glob.glob('arts/*/part-*-f.parquet')])
+          m = m.sort_values(['sym', 't'])
+          for i, ch in enumerate(sorted(m.sym.unique())[k::4] for k in range(4)): m[m.sym.isin(ch)].to_parquet(f'out/metrics-{i}.parquet', index=False)
+          f.to_parquet('out/funding.parquet', index=False)
+          open('out/build.log', 'w').write(f'строк {len(m)}, монет {m.sym.nunique()}, фандинг {len(f)}\n' + '\n'.join(open(x).read() for x in sorted(glob.glob('arts/*/*.log'))))
+          P
+          git init -q r && cd r
+          git config user.name bt && git config user.email bt@x
+          git remote add origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
+          (git fetch -q origin bt-results && git checkout -q -b bt-results origin/bt-results) || git checkout -q --orphan bt-results
+          rm -rf metrics && mkdir -p metrics && cp ../out/* metrics/ && git add metrics && git commit -qm "metrics ${{ github.run_id }}" && git push -q origin bt-results
