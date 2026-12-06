@@ -21,7 +21,7 @@ def metrics(sym):
         return rd(raw) if raw else None
     with cf.ThreadPoolExecutor(12) as ex: parts = [p for p in ex.map(one, days) if p is not None]
     if not parts: return None
-    m = pd.concat(parts); m['t'] = (pd.to_datetime(m['create_time']).astype('int64') // 10**9 // 3600) * 3600
+    m = pd.concat(parts); m['t'] = (pd.to_datetime(m['create_time']).values.astype('datetime64[s]').astype('int64') // 3600) * 3600
     num = ['sum_open_interest', 'sum_open_interest_value', 'count_toptrader_long_short_ratio', 'sum_toptrader_long_short_ratio', 'count_long_short_ratio', 'sum_taker_long_short_vol_ratio']
     for c in num: m[c] = pd.to_numeric(m[c], errors='coerce')
     a = m.groupby('t').agg(oi=('sum_open_interest', 'last'), oiv=('sum_open_interest_value', 'last'), top_ls=('sum_toptrader_long_short_ratio', 'mean'),
