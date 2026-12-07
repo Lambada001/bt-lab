@@ -51,8 +51,8 @@ for s in SYMS:
     for step in (60, 30, 15):
         m = base & ((tau % (step * 60)) == 0)
         sig = np.nonzero(m)[0].astype(np.int64)
-        for rule, stp, dl in (('сейчас', 20.0, 96), ('стоп30', 30.0, 0)):
-            for (i, r, hb, why) in sim(sig, o_, h_, l_, c, stp, dl, 1344, 0.7, 5.0, 10.0, 0.15):
+        for rule, stp, dl, sh in (('сейчас', 20.0, 96, 0.7), ('стоп30', 30.0, 0, 0.7), ('всё+5', 20.0, 96, 1.0), ('всё+5 стоп15', 15.0, 96, 1.0)):
+            for (i, r, hb, why) in sim(sig, o_, h_, l_, c, stp, dl, 1344, sh, 5.0, 10.0, 0.15):
                 rows.append((s, int(tau[i]), step, rule, float(r), int(hb), int(why), float(flow4[i]), float(ret4[i])))
     print(s, len(d), f'{time.time() - t0:.0f}s', flush=True)
 pd.DataFrame(rows, columns=['sym', 't', 'step', 'rule', 'r', 'bars', 'why', 'flow4', 'ret4']).to_parquet(OUT, index=False)
