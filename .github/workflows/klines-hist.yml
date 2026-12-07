@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        year: ['2017', '2018', '2019', '2020', '2021', '2022', '2023']
+        year: ['2024', '2025', '2026']
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q pandas pyarrow
@@ -34,4 +34,4 @@ jobs:
           git config user.name bt && git config user.email bt@x
           git remote add origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
           git fetch -q --depth 1 origin bt-results && git checkout -q -b bt-results origin/bt-results
-          rm -rf kl_hist && mkdir -p kl_hist && cp ../arts/*/kh-*.parquet kl_hist/ && ls -la kl_hist && git add kl_hist && git commit -qm "kl_hist ${{ github.run_id }}" && git push -q origin bt-results
+          rm -rf kl_hist2 && mkdir -p kl_hist2 && cp ../arts/*/kh-*.parquet kl_hist2/ && ls -la kl_hist2 && git add kl_hist2 && git commit -qm "kl_hist ${{ github.run_id }}" && git push -q origin bt-results
