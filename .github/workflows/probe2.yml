@@ -7,8 +7,6 @@ jobs:
   p:
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          curl -s -m 300 -o ob.zip "https://quote-saver.bycsi.com/orderbook/linear/WIFUSDT/2026-11-20_WIFUSDT_ob200.data.zip"; ls -la ob.zip; unzip -l ob.zip | head -5
-          unzip -p ob.zip | head -c 1200; echo; echo ----; unzip -p ob.zip | sed -n '2p' | head -c 600; echo; unzip -p ob.zip | wc -l
-          curl -s -m 60 "https://public.bybit.com/trading/WIFUSDT/WIFUSDT2026-11-20.csv.gz" | gunzip | head -3
-          for d in 2023-01-10 2024-01-10 2025-08-01; do echo $d; curl -sI -m 30 "https://quote-saver.bycsi.com/orderbook/linear/WIFUSDT/${d}_WIFUSDT_ob500.data.zip" | grep -E "^HTTP|length"; curl -sI -m 30 "https://quote-saver.bycsi.com/orderbook/linear/WIFUSDT/${d}_WIFUSDT_ob200.data.zip" | grep -E "^HTTP|length"; done
+      - uses: actions/checkout@v4
+      - run: pip install -q pandas pyarrow
+      - run: time python3 backtest/dens.py WIFUSDT 2026-11-20 o.parquet
