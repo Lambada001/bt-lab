@@ -1,7 +1,8 @@
 # Плотности в стакане Bybit (фьючерсы): съели → движение по пробою? (08.12.2026)
 import sys, io, json, zipfile, gzip, time, urllib.request, numpy as np, pandas as pd
 SYM, DAY, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
-MULT = 20.0; MIN_USD = 5000.0; NEAR = 1.5   # плотность: ≥20× медианы уровней своей стороны (в пределах 2% от цены), ≥5000$, не дальше 1.5% от цены
+import os
+MULT = float(os.environ.get('MULT', 20)); STATS = []; MIN_USD = 5000.0; NEAR = 1.5   # плотность: ≥20× медианы уровней своей стороны (в пределах 2% от цены), ≥5000$, не дальше 1.5% от цены
 def get(u):
     for k in range(3):
         try: return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'bt'}), timeout=300).read()
@@ -33,6 +34,7 @@ def scan(ts, bb, ba, mid):
         if len(lv) < 15: continue
         sizes = np.array([s for _, s in lv]); med = np.median(sizes)
         if med <= 0: continue
+        STATS.append(sizes.max() / med)
         for p, s in lv:
             if s >= MULT * med and s * p >= MIN_USD and abs(p / mid - 1) * 100 <= NEAR:
                 k = (side, p)
@@ -106,6 +108,7 @@ for e in events:
         r[name] = trade(e['t1'], d, mid0, *a)
     rows.append(r)
 D = pd.DataFrame(rows); D.to_parquet(OUT, index=False)
+st = np.array(STATS); print('макс. кратность уровня к медиане (по сканам):', {q: round(float(np.percentile(st, q)), 1) for q in (50, 90, 99, 99.9)}, 'сканов', len(st))
 print(SYM, DAY, 'обновлений', n, 'событий', len(D), D.kind.value_counts().to_dict() if len(D) else '')
 if len(D):
     for k in ('съели', 'сняли'):
