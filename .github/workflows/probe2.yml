@@ -1,0 +1,18 @@
+name: probe2
+on:
+  push:
+    branches: [main]
+    paths: ['backtest/probe2.txt']
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in "https://quote-saver.bycsi.com/orderbook/linear/SOLUSDT/2026-11-20_SOLUSDT_ob500.data.zip" \
+                   "https://quote-saver.bycsi.com/orderbook/linear/SOLUSDT/2025-06-20_SOLUSDT_ob500.data.zip" \
+                   "https://quote-saver.bycsi.com/orderbook/linear/SOLUSDT/2026-11-20_SOLUSDT_ob200.data.zip" \
+                   "https://quote-saver.bycsi.com/orderbook/linear/WIFUSDT/2026-11-20_WIFUSDT_ob500.data.zip" \
+                   "https://public.bybit.com/trading/SOLUSDT/SOLUSDT2026-11-20.csv.gz" \
+                   "https://data.binance.vision/data/futures/um/daily/bookDepth/SOLUSDT/SOLUSDT-bookDepth-2026-11-20.zip"; do
+            echo "== $u"; curl -sI -m 30 "$u" | grep -iE "^HTTP|content-length" ; done
+          curl -s -m 120 -o ob.zip "https://quote-saver.bycsi.com/orderbook/linear/WIFUSDT/2026-11-20_WIFUSDT_ob500.data.zip" && ls -la ob.zip && unzip -l ob.zip | head -5 && unzip -p ob.zip | head -c 1500; echo; unzip -p ob.zip | wc -l
