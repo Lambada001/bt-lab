@@ -2,7 +2,7 @@
 import sys, io, json, zipfile, gzip, time, urllib.request, numpy as np, pandas as pd
 SYM, DAY, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 import os
-MULT = float(os.environ.get('MULT', 20)); STATS = []; MIN_USD = 5000.0; NEAR = 1.5   # плотность: ≥20× медианы уровней своей стороны (в пределах 2% от цены), ≥5000$, не дальше 1.5% от цены
+MULT = float(os.environ.get('MULT', 10)); MINS = float(os.environ.get('MINS', 3)); STATS = []; MIN_USD = 5000.0; NEAR = 1.5   # плотность: ≥20× медианы уровней своей стороны (в пределах 2% от цены), ≥5000$, не дальше 1.5% от цены
 def get(u):
     for k in range(3):
         try: return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'bt'}), timeout=300).read()
@@ -19,6 +19,10 @@ if not raw or not tr: print('нет данных', SYM, DAY); pd.DataFrame().to_
 T = pd.read_csv(io.BytesIO(gzip.decompress(tr)), usecols=['timestamp', 'side', 'size', 'price'])
 T['ms'] = (T.timestamp * 1000).astype(np.int64); T = T.sort_values('ms')
 tms = T.ms.to_numpy(); tpx = T.price.to_numpy(float); tsz = T['size'].to_numpy(float); tbuy = (T.side == 'Buy').to_numpy()
+cumusd = np.cumsum(tpx * tsz)
+def usd_per_min(ts):
+    i1 = np.searchsorted(tms, ts); i0 = np.searchsorted(tms, ts - 1800_000)
+    return (cumusd[i1 - 1] - (cumusd[i0 - 1] if i0 > 0 else 0)) / 30 if i1 > 0 else 0
 z = zipfile.ZipFile(io.BytesIO(raw)); f = z.open(z.namelist()[0])
 bids, asks = {}, {}
 mids_t, mids = [], []
@@ -28,18 +32,20 @@ last_scan = 0
 def best():
     return (max(bids) if bids else None, min(asks) if asks else None)
 def scan(ts, bb, ba, mid):
-    # найти новые плотности
-    for side, book, ref in (('ask', asks, ba), ('bid', bids, bb)):
-        lv = [(p, s) for p, s in book.items() if abs(p / mid - 1) * 100 <= 2.0]
-        if len(lv) < 15: continue
-        sizes = np.array([s for _, s in lv]); med = np.median(sizes)
-        if med <= 0: continue
-        STATS.append(sizes.max() / med)
-        for p, s in lv:
-            if s >= MULT * med and s * p >= MIN_USD and abs(p / mid - 1) * 100 <= NEAR:
+    vpm = usd_per_min(ts)
+    if vpm <= 0: return
+    for side, book in (('ask', asks), ('bid', bids)):
+        lv = sorted(book.items(), key=lambda x: abs(x[0] - mid))[:50]
+        if len(lv) < 20: continue
+        sizes = np.array([q for _, q in lv]); typ = np.mean(np.sort(sizes)[len(sizes)//4: 3*len(sizes)//4])  # «обычная» заявка: среднее средних 50% уровней
+        if typ <= 0: continue
+        STATS.append(sizes.max() / typ)
+        for p, q in lv:
+            usd = p * q
+            if q >= MULT * typ and usd >= max(MIN_USD, MINS * vpm) and abs(p / mid - 1) * 100 <= NEAR:
                 k = (side, p)
-                if k not in active: active[k] = dict(side=side, p=p, s0=s, smax=s, t0=ts, mult=s / med, usd=s * p, dist0=abs(p / mid - 1) * 100, top_t=None, top_s=None)
-                else: active[k]['smax'] = max(active[k]['smax'], s)
+                if k not in active: active[k] = dict(side=side, p=p, s0=q, smax=q, t0=ts, mult=q / typ, usd=usd, mins=usd / vpm, dist0=abs(p / mid - 1) * 100, top_t=None, top_s=None)
+                else: active[k]['smax'] = max(active[k]['smax'], q)
 n = 0
 for line in f:
     m = json.loads(line); d = m['data']; ts = m['ts']
@@ -71,7 +77,7 @@ for line in f:
             eaten = tsz[sel][hit].sum() / a['smax']
             beyond = (side == 'ask' and ba > p) or (side == 'bid' and bb < p)
             kind = 'съели' if (eaten >= 0.7 and a['top_t'] is not None) else ('сняли' if a['top_t'] is None or eaten < 0.3 else 'частично')
-            events.append(dict(sym=SYM, day=DAY, side=side, p=p, t0=a['t0'], t1=t1, life=(t1 - a['t0']) / 1000, mult=a['mult'], usd=a['usd'], dist0=a['dist0'], eaten=eaten, reached=a['top_t'] is not None, kind=kind, beyond=beyond))
+            if a['top_t'] is not None and a['top_t'] - a['t0'] >= 30_000: events.append(dict(sym=SYM, day=DAY, side=side, p=p, t0=a['t0'], ttop=a['top_t'], t1=t1, life=(t1 - a['t0']) / 1000, mult=a['mult'], usd=a['usd'], mins=a['mins'], dist0=a['dist0'], eaten=eaten, kind=kind, beyond=beyond))
             del active[k]
         elif not at_top and a['top_t'] is not None and ((side == 'ask' and bb < p and ba > p) or False):
             pass
@@ -100,6 +106,9 @@ def trade(t, d, mid0, tp, sl, trail_on=None, trail=None, H=900):
 rows = []
 for e in events:
     d = 1 if e['side'] == 'ask' else -1   # съели ask → цена вверх → лонг
+    # отскок от плотности: вход при касании в обратную сторону, стоп 0.3% (за плотностью)
+    i = np.searchsorted(mt, e['ttop'])
+    if i < len(mt): e['fade_tp05'] = trade(e['ttop'], -d, mp[i], 0.5, 0.3); e['fade_tp03'] = trade(e['ttop'], -d, mp[i], 0.3, 0.3)
     i = np.searchsorted(mt, e['t1']); 
     if i >= len(mt): continue
     mid0 = mp[i]
@@ -111,6 +120,6 @@ D = pd.DataFrame(rows); D.to_parquet(OUT, index=False)
 st = np.array(STATS); print('макс. кратность уровня к медиане (по сканам):', {q: round(float(np.percentile(st, q)), 1) for q in (50, 90, 99, 99.9)}, 'сканов', len(st))
 print(SYM, DAY, 'обновлений', n, 'событий', len(D), D.kind.value_counts().to_dict() if len(D) else '')
 if len(D):
-    for k in ('съели', 'сняли'):
+    for k in ('съели', 'частично', 'сняли'):
         x = D[D.kind == k]
-        if len(x): print(k, len(x), 'r60', round(x.r60.mean(), 3), 'r300', round(x.r300.mean(), 3), 'trail', round(x.trail.mean(), 3), 'tp05', round(x.tp05_sl03.mean(), 3))
+        if len(x): print(k, len(x), 'пробой: r60', round(x.r60.mean(), 3), 'r300', round(x.r300.mean(), 3), 'трейл', round(x.trail.mean(), 3), 'tp0.5/sl0.3', round(x.tp05_sl03.mean(), 3), '| отскок tp0.5', round(x.fade_tp05.mean(), 3))
