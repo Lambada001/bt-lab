@@ -1,0 +1,37 @@
+name: fut-hist
+on:
+  push:
+    branches: [main]
+    paths: ['backtest/fut_hist.txt']
+permissions:
+  contents: write
+jobs:
+  y:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        year: ['2020', '2021', '2022', '2023', '2024', '2025', '2026']
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pandas pyarrow
+      - run: python3 backtest/fut_hist.py ${{ matrix.year }} fh-${{ matrix.year }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fh-${{ matrix.year }}
+          path: 'fh-*.parquet'
+  save:
+    needs: y
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: arts
+      - run: |
+          git init -q r && cd r
+          git config user.name bt && git config user.email bt@x
+          git remote add origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
+          git fetch -q --depth 1 origin bt-results && git checkout -q -b bt-results origin/bt-results
+          rm -rf fut_hist && mkdir -p fut_hist && cp ../arts/*/fh-*.parquet fut_hist/ && ls -la fut_hist && git add fut_hist && git commit -qm "kl_hist ${{ github.run_id }}" && git push -q origin bt-results
