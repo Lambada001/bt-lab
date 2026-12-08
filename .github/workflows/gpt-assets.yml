@@ -1,0 +1,16 @@
+name: gpt-assets
+on:
+  push:
+    branches: [main]
+    paths: ['probe/gpt_assets.txt']
+permissions:
+  contents: write
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: gpt-bybit }
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload m1 *.parquet *.csv.gz --clobber --repo ${{ github.repository }}
