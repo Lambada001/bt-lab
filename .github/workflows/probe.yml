@@ -2,11 +2,11 @@ name: probe
 on:
   push:
     branches: [main]
-    paths: ['probe/probe.sh']
+    paths: ['probe/probe2.sh']
 jobs:
   p:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q pandas pyarrow
-      - run: bash probe/probe.sh 2>&1
+      - run: bash probe/probe2.sh 2>&1
