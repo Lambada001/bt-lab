@@ -2,18 +2,11 @@ name: probe
 on:
   push:
     branches: [main]
-    paths: ['backtest/probe.txt']
-permissions:
-  contents: write
+    paths: ['probe/probe.sh']
 jobs:
   p:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          mkdir out
-          for s in $(cat backtest/probe.txt | head -1); do curl -s "https://data-api.binance.vision/api/v3/klines?symbol=$s&interval=1m&startTime=1796518800000&limit=1000" > out/$s.json; done
-          git init -q r && cd r && git config user.name bt && git config user.email bt@x
-          git remote add origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
-          git fetch -q origin bt-results && git checkout -q -b bt-results origin/bt-results
-          rm -rf probe && mkdir probe && cp ../out/* probe/ && git add probe && git commit -qm probe && git push -q origin bt-results
+      - run: pip install -q pandas pyarrow
+      - run: bash probe/probe.sh 2>&1
