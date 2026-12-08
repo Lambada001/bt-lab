@@ -1,0 +1,20 @@
+name: hl
+on:
+  push:
+    branches: [main]
+    paths: ['probe/hl.py']
+permissions:
+  contents: write
+jobs:
+  h:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pandas pyarrow
+      - run: python3 probe/hl.py && ls -la hl_*
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view hl --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create hl --repo ${{ github.repository }} --title "Hyperliquid" --notes "лидерборд, сделки топ-трейдеров, свечи, фандинг" || true
+          gh release upload hl hl_* --clobber --repo ${{ github.repository }}
