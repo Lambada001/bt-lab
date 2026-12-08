@@ -1,0 +1,18 @@
+name: coinbase
+on:
+  push:
+    branches: [main]
+    paths: ['probe/coinbase.py']
+permissions:
+  contents: write
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pandas
+      - run: python3 probe/coinbase.py | tail -5
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload macro coinbase_listings.csv --clobber --repo ${{ github.repository }}
