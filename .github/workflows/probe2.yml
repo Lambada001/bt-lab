@@ -7,9 +7,11 @@ jobs:
   p:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: pip install -q pandas pyarrow
       - run: |
-          python3 backtest/dens.py WIFUSDT 2026-11-20 o.parquet
-          python3 backtest/dens.py ENAUSDT 2026-11-20 o2.parquet
-          python3 backtest/dens.py ORDIUSDT 2026-11-20 o3.parquet
+          for u in "https://www.okx.com/api/v5/market/history-candles?instId=SOL-USDT-SWAP&bar=1H&limit=5" \
+                   "https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=SOL-USDT-SWAP&period=1H&limit=5" \
+                   "https://www.okx.com/api/v5/public/instruments?instType=SWAP" \
+                   "https://static.okx.com/cdn/okex/traderecords/aggtrades/daily/20261120/SOL-USDT-SWAP-aggtrades-2026-11-20.zip" \
+                   "https://www.okx.com/cdn/okex/traderecords/aggtrades/daily/20261120/SOL-USDT-SWAP-aggtrades-2026-11-20.zip" \
+                   "https://static.okx.com/cdn/okex/traderecords/candles/daily/20261120/SOL-USDT-SWAP-candles-2026-11-20.zip"; do
+            echo "== $u"; curl -s -m 30 -o /tmp/x -w "%{http_code} %{size_download}\n" "$u"; head -c 300 /tmp/x; echo; done
