@@ -38,5 +38,5 @@ def book(args):
                       'imb5': (bq[:, :5].sum(1) - aq[:, :5].sum(1)) / (bq[:, :5].sum(1) + aq[:, :5].sum(1)), 'imb20': (bq[:, :20].sum(1) - aq[:, :20].sum(1)) / (bq[:, :20].sum(1) + aq[:, :20].sum(1)),
                       'micro_bps': (((bp[:, 0] * aq[:, 0] + ap[:, 0] * bq[:, 0]) / (aq[:, 0] + bq[:, 0])) / mid - 1) * 1e4})
     return o
-with cf.ThreadPoolExecutor(6) as ex: res = [r for r in ex.map(book, [(d, s) for d in days for s in COINS]) if r is not None]
+with cf.ThreadPoolExecutor(2) as ex: res = [r for r in ex.map(book, [(d, s) for d in days for s in COINS]) if r is not None]
 if res: pd.concat(res).to_parquet(f'tardis-book-{EX}.parquet', index=False, compression='zstd'); print('стакан строк', sum(len(r) for r in res))

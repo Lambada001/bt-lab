@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ex: ['bybit', 'binance-futures']
+        ex: ['bybit']
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q pandas pyarrow
