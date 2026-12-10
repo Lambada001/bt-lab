@@ -1,0 +1,26 @@
+name: tardis-free
+on:
+  push:
+    branches: [main]
+    paths: ['backtest/tardis.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        ex: ['bybit', 'binance-futures']
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pandas pyarrow
+      - run: python3 backtest/tardis_free.py ${{ matrix.ex }}; ls -la tardis-* || true
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls tardis-*.parquet >/dev/null 2>&1 || exit 0
+          gh release view tardis --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create tardis --repo ${{ github.repository }} --title "Tardis бесплатные выборки" --notes "Первое число каждого месяца 2024-01..2026-11: ликвидации всех перпетуалов, стакан 25 уровней поминутно по 10 монетам" || true
+          gh release upload tardis tardis-*.parquet --clobber --repo ${{ github.repository }}
