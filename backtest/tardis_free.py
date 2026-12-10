@@ -17,12 +17,16 @@ U = lambda typ, d, s: f'https://datasets.tardis.dev/v1/{EX}/{typ}/{d}/{s}.csv.gz
 liq = []
 for d in days:
     raw = get(U('liquidations', d, 'PERPETUALS'))
-    if raw: x = pd.read_csv(io.BytesIO(gzip.decompress(raw))); x['day'] = d; liq.append(x)
+    if raw:
+        try: x = pd.read_csv(io.BytesIO(gzip.decompress(raw))); x['day'] = d; liq.append(x)
+        except Exception as e: print('ликвидации пусто', d, e)
 if liq: pd.concat(liq).to_parquet(f'tardis-liq-{EX}.parquet', index=False, compression='zstd'); print('ликвидации строк', sum(len(x) for x in liq))
 def book(args):
     d, s = args; raw = get(U('book_snapshot_25', d, s))
     if not raw: return None
-    b = pd.read_csv(io.BytesIO(gzip.decompress(raw)))
+    try: b = pd.read_csv(io.BytesIO(gzip.decompress(raw)))
+    except Exception as e: print('пусто', d, s, e); return None
+    if b.empty: return None
     ts = b['timestamp'].astype(np.int64) // 1_000_000  # мкс -> с
     b['t'] = (ts // 60) * 60; b = b.groupby('t').tail(1)  # последний снимок минуты
     bp = np.stack([b[f'bids[{i}].price'].values for i in range(25)], 1).astype(float); bq = np.stack([b[f'bids[{i}].amount'].values for i in range(25)], 1).astype(float)
