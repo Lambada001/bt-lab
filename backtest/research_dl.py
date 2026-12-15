@@ -15,21 +15,22 @@ def get(u, tries=4, raw=False):
         except Exception: time.sleep(2 * (k + 1))
     return None
 log = open(f'research-{MODE}-{K}.log', 'w')
-if MODE == 'upbit':
-    mk = get('https://api.upbit.com/v1/market/all'); krw = {m['market'].split('-')[1] for m in mk if m['market'].startswith('KRW-')} if isinstance(mk, list) else set()
+if MODE in ('upbit', 'bithumb'):
+    HOST = 'https://api.upbit.com' if MODE == 'upbit' else 'https://api.bithumb.com'
+    mk = get(f'{HOST}/v1/market/all'); krw = {m['market'].split('-')[1] for m in mk if m['market'].startswith('KRW-')} if isinstance(mk, list) else set()
     log.write(f'KRW рынков {len(krw)}\n'); rows = []
     sub = S[S.sym.str.replace('USDT', '', regex=False).isin(krw)].iloc[K::NS]
     for r in sub.itertuples():
         c = r.sym.replace('USDT', ''); to = r.t0 + 12 * 3600; lim = r.t0 - 3 * 3600
         while to > lim:
             iso = dt.datetime.utcfromtimestamp(to).strftime('%Y-%m-%dT%H:%M:%S')
-            j = get(f'https://api.upbit.com/v1/candles/minutes/1?market=KRW-{c}&to={iso}&count=200')
+            j = get(f'{HOST}/v1/candles/minutes/1?market=KRW-{c}&to={iso}&count=200')
             if not isinstance(j, list) or not j: break
             for x in j:
                 t = int(pd.Timestamp(x['candle_date_time_utc'], tz='UTC').timestamp())
                 if t >= lim: rows.append((r.sym, r.t0, r.st, t, x['opening_price'], x['high_price'], x['low_price'], x['trade_price'], x['candle_acc_trade_price']))
             to = min(int(pd.Timestamp(x['candle_date_time_utc'], tz='UTC').timestamp()) for x in j); time.sleep(0.13)
-    pd.DataFrame(rows, columns=['sym', 't0', 'st', 't', 'o', 'h', 'l', 'c', 'krw']).drop_duplicates().to_parquet(f'research-upbit-{K}.parquet', index=False)
+    pd.DataFrame(rows, columns=['sym', 't0', 'st', 't', 'o', 'h', 'l', 'c', 'krw']).drop_duplicates().to_parquet(f'research-{MODE}-{K}.parquet', index=False)
     log.write(f'сигналов {len(sub)}, строк {len(rows)}\n')
 else:
     S['d0'] = pd.to_datetime(S.t0 - 3 * 3600, unit='s').dt.date; S['d1'] = pd.to_datetime(S.t0 + 12 * 3600, unit='s').dt.date

@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        job: ['bybit 3 12']
+        job: ['bithumb 0 2','bithumb 1 2']
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q pandas pyarrow

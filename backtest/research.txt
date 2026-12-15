@@ -1,1 +1,1 @@
-run 2 (shard 3)
+run 3 bithumb
