@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        job: ['upbit 0 2','upbit 1 2','bybit 0 12','bybit 1 12','bybit 2 12','bybit 3 12','bybit 4 12','bybit 5 12','bybit 6 12','bybit 7 12','bybit 8 12','bybit 9 12','bybit 10 12','bybit 11 12']
+        job: ['bybit 3 12']
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q pandas pyarrow

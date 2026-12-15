@@ -47,11 +47,11 @@ else:
         for t0 in win[s]: keep |= (x.t.values >= t0 - 3 * 3600) & (x.t.values <= t0 + 12 * 3600)
         x = x[keep]
         if not len(x): continue
-        g = x.groupby(['t', 'side']).usd.sum().unstack(fill_value=0)
-        big = x[x.usd >= 10000].groupby(['t', 'side']).usd.sum().unstack(fill_value=0)
-        o = pd.DataFrame({'t': g.index, 'buy': g.get('Buy', 0).values, 'sell': g.get('Sell', 0).values}); o['sym'] = s
-        o['big_buy'] = big.get('Buy', pd.Series(dtype=float)).reindex(g.index, fill_value=0).values if len(big) else 0
-        o['big_sell'] = big.get('Sell', pd.Series(dtype=float)).reindex(g.index, fill_value=0).values if len(big) else 0
+        g = x.groupby(['t', 'side']).usd.sum().unstack(fill_value=0).reindex(columns=['Buy', 'Sell'], fill_value=0)
+        big = x[x.usd >= 10000].groupby(['t', 'side']).usd.sum().unstack(fill_value=0).reindex(columns=['Buy', 'Sell'], fill_value=0)
+        o = pd.DataFrame({'t': g.index, 'buy': g['Buy'].values, 'sell': g['Sell'].values}); o['sym'] = s
+        o['big_buy'] = big['Buy'].reindex(g.index, fill_value=0).values
+        o['big_sell'] = big['Sell'].reindex(g.index, fill_value=0).values
         out.append(o)
     if out: pd.concat(out).to_parquet(f'research-bybit-{K}.parquet', index=False)
     log.write(f'дней {len(days)}, ошибок {bad}\n')
