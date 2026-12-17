@@ -1,0 +1,33 @@
+name: tradfi
+on:
+  push:
+    branches: [main]
+    paths: ['backtest/tradfi.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: ['bybit','stocks',
+          'duka eurusd 2003 2026','duka gbpusd 2003 2026','duka usdjpy 2003 2026','duka audusd 2003 2026','duka usdcad 2003 2026','duka usdchf 2003 2026','duka nzdusd 2003 2026','duka eurjpy 2003 2026','duka gbpjpy 2003 2026','duka eurgbp 2003 2026',
+          'duka xauusd 2003 2026','duka xagusd 2003 2026',
+          'duka usa500idxusd 2012 2026','duka usatechidxusd 2012 2026','duka usa30idxusd 2012 2026','duka deuidxeur 2012 2026','duka jpnidxjpy 2012 2026','duka gbridxgbp 2012 2026',
+          'duka lightcmdusd 2012 2026','duka brentcmdusd 2012 2026']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - run: pip install -q pandas pyarrow yfinance
+      - run: python3 backtest/tradfi_dl.py ${{ matrix.job }}; ls -la tradfi-* || true
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: always()
+        run: |
+          gh release view tradfi --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create tradfi --repo ${{ github.repository }} --title "TradFi data" --notes "Dukascopy 1m, Yahoo daily/1h, Bybit instruments" || true
+          ls tradfi-* >/dev/null 2>&1 && gh release upload tradfi tradfi-* --clobber --repo ${{ github.repository }} || true
