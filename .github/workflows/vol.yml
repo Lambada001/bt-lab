@@ -1,0 +1,22 @@
+name: vol
+on:
+  push:
+    branches: [main]
+    paths: ['backtest/vol_dl.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pandas
+      - run: python3 backtest/vol_dl.py; ls -la vol-* || true
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: always()
+        run: |
+          gh release view vol --repo ${{ github.repository }} >/dev/null 2>&1 || gh release create vol --repo ${{ github.repository }} --title "Vol data" --notes "Deribit DVOL, Binance BVOL, BTC/ETH 1h" || true
+          ls vol-* >/dev/null 2>&1 && gh release upload vol vol-* --clobber --repo ${{ github.repository }} || true
