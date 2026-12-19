@@ -1,0 +1,19 @@
+name: spotdec
+on:
+  push:
+    branches: [main]
+    paths: ['backtest/spot_dec_dl.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pandas pyarrow
+      - run: python3 backtest/spot_dec_dl.py 19
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload m1 m1-spot-2026-12.parquet --clobber --repo ${{ github.repository }}
