@@ -3,7 +3,10 @@ import pandas as pd
 def get(u, tries=5):
     for i in range(tries):
         try: return urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=60).read()
-        except Exception as e: print('retry', u[:120], e, flush=True); time.sleep(3 + 5 * i)
+        except Exception as e:
+            if getattr(e, 'code', 0) == 404: return None
+            print('retry', u[:120], e, flush=True)
+            if i < tries - 1: time.sleep(3 + 5 * i)
     return None
 # 1) Deribit DVOL hourly since 2021
 for cur in ('BTC', 'ETH'):
@@ -42,6 +45,9 @@ for sym in ('BTCUSDT', 'ETHUSDT'):
 # 3) Binance BVOL index (options), daily files
 for sym in ('BTCBVOLUSDT', 'ETHBVOLUSDT'):
     parts = []; day = dt.date(2023, 1, 1)
+    probe = [d for d in (dt.date.today() - dt.timedelta(days=3), dt.date(2024, 6, 1)) if get(f'https://data.binance.vision/data/option/daily/BVOLIndex/{sym}/{sym}-BVOLIndex-{d}.zip', 1)]
+    print('BVOL probe', sym, probe, flush=True)
+    if not probe: continue
     while day < dt.date.today():
         z = get(f'https://data.binance.vision/data/option/daily/BVOLIndex/{sym}/{sym}-BVOLIndex-{day}.zip', 1)
         if z:
