@@ -10,10 +10,14 @@ jobs:
   dl:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [dvol, px, bvol]
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q pandas
-      - run: python3 backtest/vol_dl.py; ls -la vol-* || true
+      - run: python3 backtest/vol_dl.py ${{ matrix.mode }}; ls -la vol-* || true
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         if: always()
